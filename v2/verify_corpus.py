@@ -118,11 +118,11 @@ def check_steps(steps, ion_type, tokens, spectrum, fail):
             fail('residue_mass', abs(residue_mass - s['residue_mass']) > ROUNDING, s)
             fail('prev_ion', prev is None or s['prev_ion'] != prev['ion'] or s['prev_mass'] != prev['ion_mass']
                  or s['prev_ion'] != f"{ion_type}{n-1}", s)
-            i = n
+            i, j = n, n - 1 # precursor: the one residue after ion n-1
             # previous ion's m/z error times its charge, plus the precursor mass error (ppm of the neutral mass or Da)
             allowed = tol * prev['charge'] + precursor_error(s['neutral_mass'], spectrum['precursor_tolerance']) if prev else 0
         else:
-            i = int(s['ion'][1:])
+            i = int(s['ion'][1:]) 
             z = s['charge']
             singly = s['mz'] * z - (z-1) * PROTON
             if z > 1:
@@ -133,23 +133,27 @@ def check_steps(steps, ion_type, tokens, spectrum, fail):
             if s['method'] == 'first':
                 residue_mass = s['ion_mass'] - (LOSSES['H2O'] + PROTON if ion_type == 'y' else PROTON)
                 fail('residue_mass', abs(residue_mass - s['residue_mass']) > ROUNDING, s)
+                # the first ion of the ladder covers every residue from the terminus
+                fail('prev_ion', prev is not None, s)
+                j = 0
                 # one ion: its m/z error (tol) becomes tol * z in mass
                 allowed = tol * z
             elif s['method'] == 'diff':
-                fail('prev_ion', prev is None or s['prev_ion'] != prev['ion'] or s['prev_mass'] != prev['ion_mass']
-                     or s['prev_ion'] != f"{ion_type}{i-1}", s)
-                fail('residue_mass', abs(s['ion_mass'] - s['prev_mass'] - s['residue_mass']) >ROUNDING, s)
+                # the previous ion is the last observed one, which may be several ions back
+                fail('prev_ion', prev is None or s['prev_ion'] != prev['ion'] or s['prev_mass'] != prev['ion_mass'], s)
+                fail('residue_mass', abs(s['ion_mass'] - s['prev_mass'] - s['residue_mass']) > ROUNDING, s)
+                j = int(prev['ion'][1:]) if prev else i - 1 # this step starts after the previous ion
                 # two ions: both m/z errors, each times its charge, add up
-                allowed = tol * (z + prev['charge']) if prev else 0
+                allowed = tol * (z + prev['charge']) if prev else 0 
             prev = s
 
         if s['method']:
-            # The residue named is the label residue at pos, and its mass agrees with OpenMs
-            pos = n - i + 1 if ion_type == 'y' else i
-            fail('residue_label', s['pos'] != pos or s['residue'] != tokens[pos - 1], s)
-            true_mass = residue_true_mass(s['residue'], spectrum['fixed_mods'])
+            # The residue named is the label residues after ion j up to ion i, and their total mass agrees with OpenMs
+            positions = [n - m + 1 if ion_type == 'y' else m for m in range(j+1, i+1)]
+            fail('residue_label', s['positions'] != positions or not all(1 <= p <= n for p in positions)
+                or s['residues'] != [tokens[p-1] for p in positions], s)
+            true_mass = sum(residue_true_mass(r, spectrum['fixed_mods']) for r in s['residues'])
             fail('residue_vs_openms', abs(s['residue_mass'] - true_mass) > allowed + ROUNDING, s)
-
 
 def check_ptms(steps, ion_type, tokens, fail):
     # Each PTM is named, with its Unimod mass, on the first observed ion that covers its residue
@@ -179,6 +183,44 @@ def check_ptms(steps, ion_type, tokens, fail):
         if expected or found:
             fail('ptm_placement', found != expected, s)
 
+def check_combine(record, spectrum, tokens, fail):
+    # The combining step names exactly the residues neither ladder reaches, from the precursor and each ladder's last ion
+    n = len(tokens)
+
+    def reach(steps):
+        # residues a ladder covers from its terminus, and its last ion step (None if it has no ions)
+        if not steps:
+            return 0, None
+        if steps[-1]['method'] == 'precursor':
+            return n, None
+        return int(steps[-1]['ion'][1:]), steps[-1]
+
+    b_reach, last_b = reach(record['b_steps'])
+    y_reach, last_y = reach(record['y_steps'])
+    positions = list(range(b_reach + 1, n - y_reach + 1))
+    s = record.get('combine_step')
+    # present exactly when some residues are left
+    fail('combine_needed', (s is None) != (not positions), s)
+    if s is None or not positions:
+        return
+
+    # it uses each ladder's last ion, with the same mass as in the ladder
+    fail('combine_ions', s.get('b_ion') != (last_b['ion'] if last_b else None)
+        or s.get('b_mass') != (last_b['ion_mass'] if last_b else None)
+        or s.get('y_ion') != (last_y['ion'] if last_y else None)
+        or s.get('y_mass') != (last_y['ion_mass'] if last_y else None), s)
+    z= spectrum['precursor_charge']
+    fail('neutral_mass', abs(spectrum['precursor_mz'] * z - z * PROTON - s['neutral_mass']) > ROUNDING, s)
+    residue_mass = (s['neutral_mass'] - (s['b_mass'] - PROTON if last_b else 0.0)
+                    - (s['y_mass'] - PROTON if last_y else LOSSES['H2O']))
+    fail('residue_mass', abs(residue_mass - s['residue_mass']) > ROUNDING, s)
+    fail('residue_label', s['positions'] != positions or s['residues'] != [tokens[p-1] for p in positions], s)
+    # both ions' m/z errors times their charges, plus precursur mass error
+    allowed = (spectrum['tolerance'] * ((last_b['charge'] if last_b else 0) + (last_y['charge'] if last_y else 0))
+              + precursor_error(s['neutral_mass'], spectrum['precursor_tolerance']))
+    true_mass = sum(residue_true_mass(r, spectrum['fixed_mods']) for r in s['residues'])
+    fail('residue_vs_openms', abs(s['residue_mass'] - true_mass) > allowed + ROUNDING, s)
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Verify the ions and calculations in a reasoning corpus")
     parser.add_argument("corpus_path")
@@ -207,6 +249,7 @@ if __name__ == "__main__":
             for ion_type in ('y', 'b'):
                 check_steps(record[f'{ion_type}_steps'], ion_type, tokens, spectrum, fail)
                 check_ptms(record[f'{ion_type}_steps'], ion_type, tokens, fail)
+            check_combine(record, spectrum, tokens, fail)
 
             n += 1
 

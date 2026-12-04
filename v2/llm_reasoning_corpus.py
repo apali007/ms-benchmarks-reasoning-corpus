@@ -47,13 +47,27 @@ def residue_text(residue, fixed_mods):
     mass_text = " + ".join(f"{mass:.5f}" for _, mass in parts)
     return f"{parts[0][0]} with {' and '.join(labels)} ({mass_text} = {sum(m for _, m in parts):.5f} Da)"
 
+def match_text(residues, fixed_mods):
+    # One residue "matches" its mass; several are only "consistent with" their total mass
+    if len(residues) == 1:
+        return f"matches the residue mass of {residue_text(residues[0], fixed_mods)}"
+    # a modified residue is named with its modification in brackets, and its masses join the sum
+    names, masses = [], []
+    for residue in residues:
+        parts = residue_parts(residue, fixed_mods)
+        labels = [label for label, _ in parts[1:]]
+        names.append(parts[0][0] + (f" (with { ' and '.join(labels)})" if labels else ""))
+        masses += [m for _, m in parts]
+    return (f"is consistent with {', '.join(names[:-1])} and {names[-1]} "
+            f"({' + '.join(f'{m:.5f}' for m in masses)} = {sum(masses):.5f} Da)")
+
 def build_ladder(ion_type, matched_ion, label_peptide, precursor_mz, precursor_charge, fixed_mods):
     # Numbers only: one step per observed ion, plus one a precursor-derived terminal residue
     precursor_neutral_mass = precursor_mz * precursor_charge - precursor_charge * MASS_PROTON
     residues = list(reversed(label_peptide)) if ion_type == 'y' else list(label_peptide)
     n = len(residues)
     steps = []
-    prev_mass = None
+    last_ion = None # (number, ion_mass) of the last observed ion
     ptms_explained = set()
 
     # Position from N-terminus (1-based), so y and b refer to the same residue numbering
@@ -65,7 +79,9 @@ def build_ladder(ion_type, matched_ion, label_peptide, precursor_mz, precursor_c
 
         if peak_information is None:
             # The full length ion is never observed; recover the last residue from the precursor
-            if i == n and prev_mass is not None:
+            # only if ion n-1 was observed: then exactly one residue is left
+            if i == n and last_ion is not None and last_ion[0] == n - 1:
+                prev_mass = last_ion[1]
                 if ion_type == 'y':
                     aa_mass = precursor_neutral_mass - prev_mass + MASS_PROTON
                 else:
@@ -74,11 +90,8 @@ def build_ladder(ion_type, matched_ion, label_peptide, precursor_mz, precursor_c
                     "method": "precursor", "ion_type": ion_type, "prev_ion": f"{ion_type}{n-1}",
                     "prev_mass": prev_mass, "precursor_mz": precursor_mz, "precursor_charge": precursor_charge,
                     "neutral_mass": precursor_neutral_mass, "residue_mass": aa_mass,
-                    "residue": residues[i-1],
-                    "pos": to_pos(i)
+                    "residues": [residues[i-1]], "positions": [to_pos(i)] # always one residue 
                 })
-    
-            prev_mass = None
             continue
 
         (mz, intensity, charge, loss, tmz) = peak_information
@@ -106,21 +119,20 @@ def build_ladder(ion_type, matched_ion, label_peptide, precursor_mz, precursor_c
         if new_ptms:
             step["ptms"] = [(VARIABLE_MODS[d][0], VARIABLE_MODS[d][1], c) for d, c in Counter(new_ptms).items()]
 
-        if i == 1: 
-            if ion_type == 'y':
-                aa_mass = ion_mass - NEUTRAL_LOSS_MASSES['H2O'] - MASS_PROTON
-            else:
-                aa_mass = ion_mass - MASS_PROTON
-            step.update(method="first", residue_mass=aa_mass, residue=residues[0], pos=to_pos(1))            
-        elif prev_mass is not None:
-            step.update(method="diff", prev_ion=f"{ion_type}{i-1}", prev_mass=prev_mass,
-            residue_mass=ion_mass - prev_mass, residue=residues[i-1], pos=to_pos(i))
+        # This ion covers the residues after ion j: one residue, or several if the ions in between are missing
+        if last_ion is None:
+            # first observed ion: from the terminus (j=0); y ions also carry H2O, both carry a proton
+            j, base = 0, (NEUTRAL_LOSS_MASSES['H2O'] + MASS_PROTON if ion_type == 'y' else MASS_PROTON)
+            step["method"] = "first"
         else:
-            #Gap: no previous ion, so no residue named
-            step["method"] = None
+            # later ion: difference to the last observed ion j
+            j, base = last_ion
+            step.update(method="diff", prev_ion=f"{ion_type}{j}", prev_mass=base)
+        step.update(residue_mass = ion_mass - base, residues = residues[j:i],
+                    positions=[to_pos(k) for k in range(j+1, i+1)])
 
         steps.append(step)
-        prev_mass = ion_mass
+        last_ion = (i, ion_mass) # remembered across missing ions
 
     return steps
 
@@ -141,14 +153,14 @@ def render_ladder(steps, explain_precursor, fixed_mods):
                 traces.append(
                     f"The remaining residue at the N-terminus comes from the precursor. {precursor_text}"
                     f"The neutral peptide mass ({s['neutral_mass']:.5f} Da) minus {s['prev_ion']} ({s['prev_mass']:.5f} Da) plus one proton "
-                    f"({MASS_PROTON:.5f} Da) gives {s['residue_mass']:.5f} Da, which matches the residue mass of {residue_text(s['residue'], fixed_mods)}."
+                    f"({MASS_PROTON:.5f} Da) gives {s['residue_mass']:.5f} Da, which {match_text(s['residues'], fixed_mods)}."
                 )
             else:
                 traces.append(
                     f"The remaining residue at the C-terminus comes from the precursor. {precursor_text}"
                     f"The neutral peptide mass ({s['neutral_mass']:.5f} Da) minus H2O ({NEUTRAL_LOSS_MASSES['H2O']:.5f} Da), " 
                     f"minus {s['prev_ion']} ({s['prev_mass']:.5f} Da), plus one proton ({MASS_PROTON:.5f} Da) gives {s['residue_mass']:.5f} Da, "
-                    f"which matches the residue mass of {residue_text(s['residue'], fixed_mods)}."
+                    f"which {match_text(s['residues'], fixed_mods)}."
                 )
                     
             continue
@@ -174,17 +186,24 @@ def render_ladder(steps, explain_precursor, fixed_mods):
                     parts.append(f"{count} {name}s ({count} x {mass:.5f} = {count * mass:.5f} Da)")
             line += f" This ion carries {' and '.join(parts)}."
         
+        k = len(s["residues"]) # residues this step adds; 1, or more at a gap
+        matches = match_text(s["residues"], fixed_mods)
         if s["method"] == "first":
+            # first observed ion: its residues are everything from the terminus
             if ion[0] == 'y':
-                line += (f" Since y1 contains only the last residue plus H2O and a proton, subtracting H2O "
+                contains = "only the last residue" if k == 1 else f"the last {k} residues"
+                line += (f" Since {ion} contains {contains} plus H2O and a proton, subtracting H2O "
                 f"({NEUTRAL_LOSS_MASSES['H2O']:.5f} Da) and a proton ({MASS_PROTON:.5f} Da) leaves {s['residue_mass']:.5f} Da, "
-                f"which matches the residue mass of {residue_text(s['residue'], fixed_mods)}.")
+                f"which {matches}.")
             else:
-                line += (f" Since b1 contains only the first residue plus a proton, subtracting the proton "
-                f"({MASS_PROTON:.5f} Da) leaves {s['residue_mass']:.5f} Da, which matches the residue mass of {residue_text(s['residue'], fixed_mods)}.")
+                contains = "only the first residue" if k == 1 else f"the first {k} residues"
+                line += (f" Since {ion} contains {contains} plus a proton, subtracting the proton "
+                f"({MASS_PROTON:.5f} Da) leaves {s['residue_mass']:.5f} Da, which {matches}.")
         elif s["method"] == "diff":
+            # difference to the last observed ion; say how many residues it covers when more than one
+            covers = f"covers {k} residues and " if k > 1 else ""
             line += (f" The mass difference between {s['prev_ion']} and {ion} is {s['ion_mass']:.5f} - {s['prev_mass']:.5f} = "
-            f"{s['residue_mass']:.5f} Da, which matches the residue mass of {residue_text(s['residue'], fixed_mods)}.")
+            f"{s['residue_mass']:.5f} Da, which {covers}{matches}.")
 
         traces.append(line)
 
@@ -208,9 +227,81 @@ def ions_and_residues(steps):
     ions = [{"ion": s["ion"], "mz": round(s["mz"], 5), "theoretical_mz": round(s["theoretical_mz"], 5), 
             "intensity": round(s["intensity"], 5), "charge": s["charge"], "loss": s["loss"]}
             for s in steps if s["method"] != "precursor"]
-    residues = [{"pos": s["pos"], "method": s["method"]} for s in steps if s["method"]]
+    
+    # stats: only a step with a single residue supports that residue on its own (gap residues don't count)
+    residues = [{"pos": s["positions"][0], "method": s["method"]} for s in steps if len(s["residues"]) == 1]
 
     return ions, residues    
+
+def combine_ladders(y_steps, b_steps, label_peptide, precursor_mz, precursor_charge):
+    # residues neither ladder reaches lie between last b ion and the last y ion; the precursor gives their total mass
+    n = len(label_peptide)
+
+    def reach(steps):
+        # residues a ladder covers from its terminus, and its last ion step (None if it has no ions)
+        if not steps:
+            return 0, None
+        if steps[-1]["method"] == "precursor":
+            return n, None
+        return int(steps[-1]["ion"][1:]), steps[-1]
+
+    b_reach, last_b = reach(b_steps)
+    y_reach, last_y = reach(y_steps)
+    positions = list(range(b_reach+1, n - y_reach + 1))
+    if not positions:
+        return None
+
+    neutral_mass = precursor_mz * precursor_charge - precursor_charge * MASS_PROTON
+    # each ion is 1+, so subtracting it removes proton too much; with no y ion the C-terminal H2O is still left
+    residue_mass = neutral_mass
+    residue_mass -= (last_b["ion_mass"] - MASS_PROTON) if last_b else 0.0
+    residue_mass -= (last_y["ion_mass"] - MASS_PROTON) if last_y else NEUTRAL_LOSS_MASSES['H2O']  
+
+    step = {"method": "combine", "precursor_mz": precursor_mz, "precursor_charge": precursor_charge,
+            "neutral_mass": neutral_mass}
+    
+    if last_b:
+        step.update(b_ion=last_b["ion"], b_mass=last_b["ion_mass"])
+    if last_y:
+        step.update(y_ion=last_y["ion"], y_mass=last_y["ion_mass"])
+    
+    step.update(residue_mass = residue_mass, residues=[label_peptide[p-1] for p in positions], positions=positions)
+    return step
+
+def render_combine(s, fixed_mods):
+    # Text for the combining step: which residues are left, then the precursor arithmetic
+    k, p = len(s["residues"]), s["positions"]
+    count = "1 residue" if k == 1 else f"{k} residues"
+    where = f"position {p[0]}" if k == 1 else f"positions {p[0]}-{p[-1]}"
+    if "b_ion" in s and "y_ion" in s:
+        intro = f"{s['b_ion']} and {s['y_ion']} leave {count} between them ({where})."
+    elif "y_ion" in s:
+        intro = f"With no b ions, {s['y_ion']} leaves {count} at the N-terminus ({where})."
+    elif "b_ion" in s:
+        intro = f"With no y ions, {s['b_ion']} leaves {count} at the C-terminus ({where})."
+    else:
+        intro = f"With no b or y ions, all {count} come from the precursor."
+
+    # no ladder used the precursor (it would have reached the end), so the conversion is explained here
+    precursor_text = (f"The neutral peptide mass is computed from the precursor m/z ({s['precursor_mz']:.5f}) and charge "
+                      f"({s['precursor_charge']}+): {s['precursor_mz']:.5f} x {s['precursor_charge']} - {s['precursor_charge']} x "
+                      f"{MASS_PROTON:.5f} = {s['neutral_mass']:.5f} Da.")
+
+    terms = []
+    if "y_ion" not in s:
+        terms.append(f"minus H2O ({NEUTRAL_LOSS_MASSES['H2O']:.5f} Da)")
+    if "b_ion" in s:
+        terms.append(f"minus {s['b_ion']} ({s['b_mass']:.5f} Da)")
+    if "y_ion" in s:
+        terms.append(f"minus {s['y_ion']} ({s['y_mass']:.5f} Da)")
+    protons = ("b_ion" in s) + ("y_ion" in s) # one proton back for each ion subtracted
+    if protons == 1:
+        terms.append(f"plus one proton ({MASS_PROTON:.5f} Da)")
+    elif protons == 2:
+        terms.append(f"plus two protons (2 x {MASS_PROTON:.5f} Da)")
+    covers = f"covers {k} residues and " if k > 1 else ""
+    return (f"{intro} {precursor_text} The neutral peptide mass ({s['neutral_mass']:.5f} Da) {', '.join(terms)} "
+            f"gives {s['residue_mass']:.5f} Da, which {covers}{match_text(s['residues'], fixed_mods)}.")
 
 def derive_peptide(matched_y, matched_b, label_peptide, precursor_mz, precursor_charge, fixed_mods):
     y_steps = build_ladder('y', matched_y, label_peptide, precursor_mz, precursor_charge, fixed_mods)
@@ -221,26 +312,32 @@ def derive_peptide(matched_y, matched_b, label_peptide, precursor_mz, precursor_
     y_traces = render_ladder(y_steps, explain_precursor=True, fixed_mods=fixed_mods)
     b_traces = render_ladder(b_steps, explain_precursor=not y_used_precursor, fixed_mods=fixed_mods)
                     
-
+    # first line of every trace: says how residues are found, including gaps and the precursor
     intro =(f"To determine the peptide sequence, I derive residues from the y-ion ladder, starting at the C-terminus, "
             "and then the b-ion ladder, starting at the N-terminus. Each residue is identified from the mass " 
-            f"difference between consecutive ions.")
+            f"difference between ions; where ions are missing, the residues in between are only consistent with "
+             "their total mass. Residues that neither ladder reaches come from the precursor mass.")
 
     if not y_traces:
         y_traces = ["No y ions were found in this spectrum."]
     if not b_traces:
         b_traces = ["No b ions were found in this spectrum."]
 
+    # residue neither ladder reaches come from the precursor, after both ladders
+    combine_step = combine_ladders(y_steps, b_steps, label_peptide, precursor_mz, precursor_charge)
+    combine_traces = ["", render_combine(combine_step, fixed_mods)] if combine_step else []
+    
     final_sequence = ''.join(label_peptide)
     reasoning_trace = (
         [intro, "", "Deriving residues from the y-ion ladder (C-terminus to N-terminus):"] + y_traces +
-        ["", "Deriving residues from the b-ion ladder (N-terminus to C-terminus):"] + b_traces +
+        ["", "Deriving residues from the b-ion ladder (N-terminus to C-terminus):"] + b_traces + combine_traces +
         ["", f"Combining the y-ion and b-ion ladders gives the final sequence {final_sequence}."]
     )
 
     ladder_info = {
         "y_steps": round_floats(y_steps),
         "b_steps": round_floats(b_steps),
+        "combine_step": round_floats(combine_step), # None if both laddders reach every residue
     }
 
     return label_peptide, reasoning_trace, ladder_info
@@ -429,6 +526,9 @@ def spectrum_stats(modified_peptide, ladder_info):
     b_ions, b_residues = ions_and_residues(ladder_info['b_steps'])
     n_b, n_y = len(b_ions), len(y_ions)
     supported = {r['pos'] for r in y_residues + b_residues}
+    combine = ladder_info['combine_step']
+    if combine and len(combine['residues']) == 1:
+        supported |= set(combine['positions']) # a single residue from the precursor is supported on its own
     errors = [abs(ion['mz'] - ion['theoretical_mz']) for ion in b_ions + y_ions]
 
     return {
