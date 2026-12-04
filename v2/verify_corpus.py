@@ -221,6 +221,17 @@ def check_combine(record, spectrum, tokens, fail):
     true_mass = sum(residue_true_mass(r, spectrum['fixed_mods']) for r in s['residues'])
     fail('residue_vs_openms', abs(s['residue_mass'] - true_mass) > allowed + ROUNDING, s)
 
+
+def check_precursor(spectrum, tokens, fail):
+    # The precursor's neutral mass agrees with the label peptide's theoretical mass (OpenMS), within precursor tolerance
+    z = spectrum['precursor_charge']
+    neutral = spectrum['precursor_mz'] * z - z * PROTON
+    # full peptide mass: residues + fixed/variable mods + H2O
+    theoretical = oms.AASequence.fromString(to_openms(tokens, spectrum)).getMonoWeight()
+    # the numbers go in the FAIL line, so an isotope pick (about +1.003 Da) is easy to spot
+    fail('precursor_vs_openms', abs(neutral - theoretical) > precursor_error(neutral, spectrum['precursor_tolerance']) + ROUNDING, 
+         f"neutral={neutral:.5f} theoretical={theoretical:.5f} diff={neutral - theoretical:+.5f}")
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Verify the ions and calculations in a reasoning corpus")
     parser.add_argument("corpus_path")
@@ -250,7 +261,7 @@ if __name__ == "__main__":
                 check_steps(record[f'{ion_type}_steps'], ion_type, tokens, spectrum, fail)
                 check_ptms(record[f'{ion_type}_steps'], ion_type, tokens, fail)
             check_combine(record, spectrum, tokens, fail)
-
+            check_precursor(spectrum, tokens, fail)
             n += 1
 
     print(f"Read {n} records from {args.corpus_path}")
