@@ -9,7 +9,7 @@ import logging
 from transformers import EarlyStoppingCallback
 
 from config import Config
-from constants import SYSTEM_PROMPT, SAMPLE_INPUT
+from prompt import SYSTEM_PROMPT
 
 logging.basicConfig(
     level=logging.INFO,
@@ -236,12 +236,13 @@ def main():
                     save_method = "merged_16bit",
                 )
 
-        # Inference sanity check
+        # Inference sanity check: one validation spectrum (same input format as training)
         FastLanguageModel.for_inference(model)
+        sample_input = load_dataset("json", data_files=cfg.val_set_dir, split="train")[0]["input"]
 
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": SAMPLE_INPUT},
+            {"role": "user", "content": sample_input},
         ]
 
         inputs = tokenizer.apply_chat_template(

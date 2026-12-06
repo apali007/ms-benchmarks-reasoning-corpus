@@ -12,7 +12,7 @@ from unsloth import FastLanguageModel
 from unsloth.chat_templates import get_chat_template
 
 from config import Config
-from constants import SYSTEM_PROMPT, SAMPLE_INPUT
+from prompt import SYSTEM_PROMPT
 
 logging.basicConfig(
     level=logging.INFO,
@@ -307,7 +307,7 @@ def build_argparser() -> argparse.ArgumentParser:
     parser.add_argument("--batch", type=str, default=None)
 
     # below arguments are not defined in jobs/run_inference.sh
-    parser.add_argument("--text", type=str, default=SAMPLE_INPUT)
+    parser.add_argument("--text", type=str, default=None)
     parser.add_argument("--num_examples", type=int, default=None)
     parser.add_argument("--batch_size", type=int, default=None,
                          help="Spectra generated per forward pass. Defaults to "
