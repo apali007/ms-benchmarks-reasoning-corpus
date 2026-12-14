@@ -82,7 +82,7 @@ if __name__ == "__main__":
     parser.add_argument("--input_data_path",
                          default="/disk/raptor-array/mshab008/msbenchmarking/hardness_index_0/filtered_spectra/hardness_index_0.parquet")
     parser.add_argument("--output_dir",
-                         default="v2/output")
+                         default="output")
     parser.add_argument("--num_examples", type=int, default=10,
                          help="Number of spectra to keep in the output dataset.")
     parser.add_argument("--no_save", action="store_true",

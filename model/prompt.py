@@ -2,7 +2,7 @@
 import os
 import sys
 
-# masses come from v2/constants.py, the same values the corpus generator uses
+# masses come from corpus/constants.py, the same values the corpus generator uses
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'corpus'))
 from constants import AA_MASSES, MASS_PROTON, NEUTRAL_LOSS_MASSES  # noqa: E402
 

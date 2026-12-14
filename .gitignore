@@ -1,11 +1,11 @@
 # Generated corpora
-v2/output/
-v1/output/
+output/
 
 # Python
 __pycache__/
 *.pyc
 .venv/
+.ruff_cache/
 
 # Practice scripts
-v2/practice/
+practice/
