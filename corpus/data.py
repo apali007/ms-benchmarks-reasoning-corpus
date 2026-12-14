@@ -25,9 +25,9 @@ def load_variable_mods(metadata):
             variable_mods.append(f"{target} {float(delta):+.5f} Da")
     return variable_mods
 
-def load_search_params(dataset):
+def load_search_params(dataset, hardness):
 
-    metadata_path = os.path.join(DATASET_METADATA_ROOT, f"{dataset}.json")
+    metadata_path = os.path.join(DATASET_METADATA_ROOT, f"hardness_index_{hardness}" , f"{dataset}.json" )
     with open(metadata_path) as f:
         metadata = json.load(f)
 

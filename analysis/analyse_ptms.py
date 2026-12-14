@@ -76,12 +76,19 @@ def print_report(total, modified, mods_per_peptide, sites_found, unparsed):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Report which PTMs are present in a PSM parquet file")
-    parser.add_argument("--input_data_path", 
-                        default="/disk/raptor-array/mshab008/msbenchmarking/hardness_index_0/filtered_spectra/hardness_index_0.parquet")
+    # parser.add_argument("--input_data_path", 
+    #                     default="/disk/raptor-array/mshab008/msbenchmarking/hardness_index_0/filtered_spectra/hardness_index_0.parquet")
 
+    parser.add_argument("--hardness", type=int,
+                         default=0)
+    parser.add_argument("--input_data_path", default=None,
+                         help="Default: filtered parquet for --hardness")
     args = parser.parse_args()
+    input_data_path = args.input_data_path or (
+    f"/disk/raptor-array/mshab008/msbenchmarking/hardness_index_{args.hardness}"
+    f"/filtered_spectra/hardness_index_{args.hardness}.parquet")
 
-    print_report(*analyse(args.input_data_path))
+    print_report(*analyse(input_data_path))
 
 
     

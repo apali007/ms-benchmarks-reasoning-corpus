@@ -6,20 +6,23 @@
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=64G
 #SBATCH --time=06:00:00
-#SBATCH --output=/disk/raptor-array/apali007/msbenchmarking/slurm_logs/hardness_index_0/%x-%j.out
-#SBATCH --error=/disk/raptor-array/apali007/msbenchmarking/slurm_logs/hardness_index_0/%x-%j.err
+#SBATCH --output=/disk/raptor-array/apali007/msbenchmarking/slurm_logs/%x-%j.out
+#SBATCH --error=/disk/raptor-array/apali007/msbenchmarking/slurm_logs/%x-%j.err
 
+# Usage: sbatch jobs/generate_corpus.sbatch <hardness> (default 0)
+HARDNESS=${1:-0}
 PROJECT=/disk/dragon-storage/homes/apali007/projects/ms-benchmarks
-PYTHON=/disk/raptor-array/mshab008/msbenchmarking/.venv/bin/python
-INPUT=/disk/raptor-array/mshab008/msbenchmarking/hardness_index_0/filtered_spectra/hardness_index_0.parquet
-OUT=/disk/raptor-array/apali007/msbenchmarking/hardness_index_0/reasoning_corpus
+PYTHON=/disk/dragon-storage/homes/apali007/miniconda3/envs/ms-benchmarks/bin/python
+INPUT=/disk/raptor-array/mshab008/msbenchmarking/hardness_index_$HARDNESS/filtered_spectra/hardness_index_$HARDNESS.parquet
+OUT=/disk/raptor-array/apali007/msbenchmarking/hardness_index_$HARDNESS/reasoning_corpus
 
 export PYTHONUNBUFFERED=1
 
 cd $PROJECT
+echo "hardness $HARDNESS"
 date
 srun $PYTHON corpus/generate_corpus.py \
-    --input_data_path $INPUT \
+    --hardness $HARDNESS \
     --num_examples 0 \
     --output_dir $OUT \
     --final

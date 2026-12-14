@@ -9,7 +9,7 @@ from ions import tokenize_peptide, add_modified_residues, match_ions
 from render import derive_peptide, spectrum_to_input_text
 from stats import spectrum_stats, add_stats, print_stats
 
-def process_input_data(input_data_path, output_path, num_examples, save_dataset):
+def process_input_data(input_data_path, output_path, num_examples, save_dataset, hardness):
     spectra = parse_parquet(input_data_path, num_examples)
     out = open(output_path, 'w') if save_dataset else None
     params_by_dataset = {}
@@ -19,7 +19,7 @@ def process_input_data(input_data_path, output_path, num_examples, save_dataset)
         peptide = spec['peptide']
         dataset_name = spec['dataset']
         if dataset_name not in params_by_dataset:
-            params_by_dataset[dataset_name] = load_search_params(dataset_name)
+            params_by_dataset[dataset_name] = load_search_params(dataset_name, hardness)
         params = params_by_dataset[dataset_name]
 
         tokens = tokenize_peptide(spec['modified_peptide'])
@@ -79,8 +79,10 @@ def process_input_data(input_data_path, output_path, num_examples, save_dataset)
 if __name__ == "__main__":
 
     parser = argparse.ArgumentParser(description="Generate the reasoning corpus for LLM to perform de novo peptide sequencing")
-    parser.add_argument("--input_data_path",
-                         default="/disk/raptor-array/mshab008/msbenchmarking/hardness_index_0/filtered_spectra/hardness_index_0.parquet")
+    parser.add_argument("--hardness", type=int,
+                         default=0)
+    parser.add_argument("--input_data_path",default=None,
+                         help="Default: filtered parquet for --hardness")
     parser.add_argument("--output_dir",
                          default="output")
     parser.add_argument("--num_examples", type=int, default=10,
@@ -92,7 +94,9 @@ if __name__ == "__main__":
                         help="Name the output after the input parquet instead of a timestamp (for the full corpus).")
     args = parser.parse_args()
 
-    input_data_path = args.input_data_path
+    input_data_path = args.input_data_path or (
+    f"/disk/raptor-array/mshab008/msbenchmarking/hardness_index_{args.hardness}"
+    f"/filtered_spectra/hardness_index_{args.hardness}.parquet")
     VERBOSE = args.verbose
     NUM_EXAMPLES = args.num_examples if args.num_examples > 0 else None
     SAVE_DATASET = not args.no_save
@@ -106,4 +110,4 @@ if __name__ == "__main__":
         n_tag = "all" if NUM_EXAMPLES is None else NUM_EXAMPLES
         OUTPUT_PATH = os.path.join(args.output_dir, f"{timestamp}_{n_tag}_llm_reasoning_corpus.jsonl")
 
-    process_input_data(input_data_path, OUTPUT_PATH, NUM_EXAMPLES, SAVE_DATASET)
+    process_input_data(input_data_path, OUTPUT_PATH, NUM_EXAMPLES, SAVE_DATASET, args.hardness)
