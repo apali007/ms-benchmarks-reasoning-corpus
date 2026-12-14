@@ -106,6 +106,20 @@ records, all at a tolerance edge.
 | `openms_same_ion` | 2 | fragment ion exactly 0.02 Da from OpenMS (the tolerance edge) |
 | `precursor_vs_openms` | 4 | −10.04 ppm at a 10 ppm limit (2), −20.03 and −20.05 ppm at 20 ppm (2) |
 
+## Latest result: h1–h4
+
+2026-12-14. All failures are at a tolerance edge, except PXD038241 (h2).
+
+| Level | Records | Failures |
+|---|---|---|
+| h1 | 278,310 | 2 `openms_same_ion` (0.02 Da edge) |
+| h2 | 104,222 | PXD038241: 683 `precursor_vs_openms`, 531 `residue_vs_openms` |
+| h3 | 415,035 | 2 `openms_same_ion`; 50 `precursor_vs_openms` (~4.52 ppm at 4.5 ppm) |
+| h4 | 286,857 | 1 `openms_same_ion`; 1 `precursor_vs_openms` (20.06 ppm at 20 ppm) |
+
+PXD038241: most precursors don't match their peptide in the input data, so
+the spectra belong to other peptides. Leave it out until the input is fixed.
+
 ## What it does not check
 
 - **The trace text.** It checks the steps, not the sentences in
