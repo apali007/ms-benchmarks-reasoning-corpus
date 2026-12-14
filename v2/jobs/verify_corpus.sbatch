@@ -17,5 +17,5 @@ export PYTHONUNBUFFERED=1
 
 cd $PROJECT
 date
-srun $PYTHON v2/verify_corpus.py $CORPUS
+srun $PYTHON v2/verify/verify_corpus.py $CORPUS
 date

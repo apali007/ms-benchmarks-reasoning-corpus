@@ -18,7 +18,7 @@ export PYTHONUNBUFFERED=1
 
 cd $PROJECT
 date
-srun $PYTHON v2/llm_reasoning_corpus.py \
+srun $PYTHON v2/corpus/generate_corpus.py \
     --input_data_path $INPUT \
     --num_examples 0 \
     --output_dir $OUT \
