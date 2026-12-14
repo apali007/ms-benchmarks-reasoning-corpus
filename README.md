@@ -22,7 +22,7 @@ verify/
 └── VERIFY.md              every check, its formula and allowed error, latest result
 model/                     fine-tuning: prompt, data split, train, inference, evaluate
 analysis/                  one-off looks at the input data (parquet schema, PTMs)
-jobs/                      Slurm jobs: generate_corpus, verify_corpus
+jobs/                      Slurm jobs: generate_corpus, verify_corpus, and generate_and_verify.sh (both, chained)
 output/                    local test runs (git-ignored)
 ```
 
@@ -54,6 +54,11 @@ python corpus/generate_corpus.py --hardness 1 --num_examples 100  # h1
 ```
 
 Full corpus, then verify it (argument = hardness, default 0):
+```bash
+bash jobs/generate_and_verify.sh 1    # submits both; verify starts only if generation succeeds
+```
+
+Or one at a time:
 ```bash
 sbatch jobs/generate_corpus.sbatch 1
 sbatch jobs/verify_corpus.sbatch 1
