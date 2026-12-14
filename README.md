@@ -30,8 +30,8 @@ v2/
 ## How a trace is built
 
 1. `data.parse_parquet`: read spectra, peptides and modified peptides.
-2. `data.load_search_params`: per-dataset fragment tolerance and fixed mods from
-   the metadata JSON; variable mods from the Tide search settings.
+2. `data.load_search_params`: per-dataset tolerances and fixed and variable
+   mods, all from the metadata JSON.
 3. `ions.tokenize_peptide` / `ions.add_modified_residues`: split the modified
    peptide into residues, each with its own mass (e.g. `M[15.9949]`).
 4. `ions.match_ions`: match observed peaks to b/y ions (charge 1 to

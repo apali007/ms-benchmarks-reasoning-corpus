@@ -5,26 +5,15 @@ import re
 
 import pyarrow.parquet as pq
 
-from constants import AA_MASSES, DATASET_METADATA_ROOT, SEARCH_OUTPUT_ROOT
+from constants import AA_MASSES, DATASET_METADATA_ROOT
 
-def load_variable_mods(dataset):
-        # The metadata JSON has no variable modifications, so read them from the Tide search settings
-    params_path = os.path.join(SEARCH_OUTPUT_ROOT, dataset, 'tide-output', 'combined', 'tide-search.params.txt')
-    with open(params_path) as f:
-        settings = dict(line.strip().split('=', 1) for line in f if '=' in line and not line.startswith('#'))
-
-    sites = {
-        'mods-spec': None,
-        'nterm-peptide-mods-spec': 'N-terminus',
-        'cterm-peptide-mods-spec': 'C-terminus',
-        'nterm-protein-mods-spec': 'protein-N-terminus',
-        'cterm-protein-mods-spec': 'protein C-terminus',
-    }
-
+def load_variable_mods(metadata):
+    # Variable modifications from the metadata JSON. A leading number marks a variable one
+    # (5M+15.994915 = up to 5 per peptide); without it the modification is fixed (C+57.0216464).
+    sites = {'modifications': None, 'n-terminal_modifications': 'N-terminus'}
     variable_mods = []
     for key, site in sites.items():
-        for entry in settings.get(key, '').split(','):
-            # A leading number marks a variable modification; without one it is static
+        for entry in metadata.get(key, '').split(','):
             m = re.match(r'^\d+([A-Z]+)([+-][\d.]+)$', entry.strip())
             if m is None:
                 continue
@@ -34,7 +23,6 @@ def load_variable_mods(dataset):
             else:
                 target = site if residues == 'X' else f"{residues} at {site}"
             variable_mods.append(f"{target} {float(delta):+.5f} Da")
-
     return variable_mods
 
 def load_search_params(dataset):
@@ -49,6 +37,8 @@ def load_search_params(dataset):
         entry = entry.strip()
         if not entry:
             continue
+        if entry[0].isdigit():
+            continue # variable modification, read by load_variable_mods
         m = re.match(r'^([A-Z]+)([+-][\d.]+)$', entry)
         if m is None:
             raise ValueError(f"Cannot parse modification '{entry}' in {metadata_path}")
@@ -56,15 +46,13 @@ def load_search_params(dataset):
         for aa in residues:
             aa_masses[aa] += float(delta)
             fixed_mods[aa] = fixed_mods.get(aa, 0.0) + float(delta)
-
-
     return {
         'aa_masses': aa_masses,
         'fragment_tolerance': float(metadata['Fragment_Tolerance']),
         'precursor_window': float(metadata['Precursor_mz_Tolerance']),
         'precursor_window_type': metadata['Precursor_mz_Unit'].strip().lower(),
         'fixed_mods': fixed_mods,
-        'variable_mods': load_variable_mods(dataset)
+        'variable_mods': load_variable_mods(metadata)
     }
 
 # Parse PARQUET file and extract spectrum data
