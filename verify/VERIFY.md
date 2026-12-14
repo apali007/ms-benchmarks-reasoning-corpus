@@ -16,7 +16,7 @@ here.
 ```bash
 conda activate ms-benchmarks
 python verify/verify_corpus.py <corpus.jsonl>     # local, any corpus file
-sbatch jobs/verify_corpus.sbatch                  # full h0 corpus on Slurm (~12 min)
+sbatch jobs/verify_corpus.sbatch 1                # full corpus of hardness 1 on Slurm (default 0; h0 ~12 min)
 ```
 
 ## Output
@@ -49,7 +49,7 @@ Each line is: how many times the check ran, and how many passed.
 | Check | Passes when |
 |---|---|
 | `singly_charged_mass` | charge > 1: `mz × z − (z−1) × p` |
-| `ion_mass` | singly charged mass + the loss (H2O or NH3) |
+| `ion_mass` | singly charged mass + the loss (H2O, NH3 or H3PO4) |
 | `residue_mass` | first y: `ion_mass − H2O − p`; first b: `ion_mass − p`; diff: `ion_mass − prev_mass`; precursor y: `neutral − prev_mass + p`; precursor b: `neutral − H2O − prev_mass + p` |
 | `neutral_mass` | precursor step: `precursor_mz × z − z × p` |
 | `prev_ion` | a first step has no earlier ion; a diff step's `prev_ion`/`prev_mass` are the last observed ion of the ladder; a precursor step follows ion n−1 |
@@ -62,6 +62,11 @@ Each line is: how many times the check ran, and how many passed.
 |---|---|
 | `ptm_mass_unimod` | each named PTM's mass equals its Unimod mass |
 | `ptm_placement` | each PTM is named once, on the first observed ion that covers its residue |
+
+Known PTMs (`UNIMOD_NAMES`): oxidation (M), acetylation (N-term),
+phosphorylation (S/T/Y, same mass). A new PTM needs an entry there, and a new
+neutral loss needs one in `LOSSES` and `OPENMS_LOSSES` (OpenMS writes formulas
+in element order, e.g. H3PO4 is `-H3O4P1`).
 
 ### Combine step (`check_combine`)
 

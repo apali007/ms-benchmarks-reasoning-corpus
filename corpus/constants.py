@@ -30,11 +30,13 @@ AA_MASSES = {
 
 NEUTRAL_LOSS_MASSES = {
     'H2O': 18.01056467,
-    'NH3': 17.026549105
+    'NH3': 17.026549105,
+    'H3PO4': 97.976895575
 }
 
 # Residues whose side chain can lose each neutral loss (the rule OpenMS and Mascot use)
-NEUTRAL_LOSS_RESIDUES = {'H2O': set('DEST'), 'NH3': set('KNQR')}
+# Whole tokens: phospho S/T lose H2PO4 instead of H2O; pY loses neither
+NEUTRAL_LOSS_RESIDUES = {'H2O': set('DEST'), 'NH3': set('KNQR'), 'H3PO4': {'S[79.9663]', 'T[79.9663]'}}
 
 MASS_PROTON =  1.007276467
 
@@ -136,4 +138,5 @@ SAMPLE_INPUT = "Precursor mz: 590.27440 Da, Precursor Charge: 3, Mass Analyzer: 
 VARIABLE_MODS = {
     '15.9949': ('oxidation', 15.994915),
     '42.0106': ('acetylation', 42.010565),
+    '79.9663': ('phosphorylation', 79.966331),
 }

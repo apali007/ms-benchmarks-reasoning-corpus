@@ -1,8 +1,8 @@
 # MS Benchmarks: LLM Reasoning Corpus
 
 Generates step-by-step de novo peptide sequencing traces (b/y ion ladders)
-from labeled PSMs, for training LLMs. Input is the `hardness_index_0` PSM
-parquet file.
+from labeled PSMs, for training LLMs. Input is Bilal's filtered PSM parquet
+for a hardness level (`--hardness N`; 0 and 1 are supported).
 
 ## Layout
 
@@ -34,7 +34,7 @@ output/                    local test runs (git-ignored)
 3. `ions.tokenize_peptide` / `ions.add_modified_residues`: split the modified
    peptide into residues, each with its own mass (e.g. `M[15.9949]`).
 4. `ions.match_ions`: match observed peaks to b/y ions (charge 1 to
-   max(1, precursor charge − 1), H2O/NH3 losses).
+   max(1, precursor charge − 1), H2O/NH3/H3PO4 losses).
 5. `ladder.build_ladder`: every number for the y and b ladders (charge
    conversion, losses, residue masses), one step per observed ion, plus the
    last residue from the precursor when ion n−1 is observed.
@@ -49,14 +49,17 @@ See `corpus/CORPUS.md` for every field and formula.
 
 Test locally:
 ```bash
-python corpus/generate_corpus.py --num_examples 100   # writes output/<timestamp>_100_llm_reasoning_corpus.jsonl
+python corpus/generate_corpus.py --num_examples 100               # h0, writes output/<timestamp>_100_llm_reasoning_corpus.jsonl
+python corpus/generate_corpus.py --hardness 1 --num_examples 100  # h1
 ```
 
-Full corpus, then verify it:
+Full corpus, then verify it (argument = hardness, default 0):
 ```bash
-sbatch jobs/generate_corpus.sbatch
-sbatch jobs/verify_corpus.sbatch
+sbatch jobs/generate_corpus.sbatch 1
+sbatch jobs/verify_corpus.sbatch 1
 ```
+
+Logs: `/disk/raptor-array/apali007/msbenchmarking/slurm_logs/<job>-<id>.out`.
 
 See `verify/VERIFY.md` for what the verifier checks and how to read its output.
 

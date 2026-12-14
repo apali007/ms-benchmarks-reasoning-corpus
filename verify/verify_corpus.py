@@ -6,7 +6,8 @@ import pyopenms as oms
 from pyopenms.Constants import PROTON_MASS_U
 
 # masses from OpenMS, independent of constants.py
-LOSSES = {'H2O': oms.EmpiricalFormula('H2O').getMonoWeight(), 'NH3': oms.EmpiricalFormula('NH3').getMonoWeight()}
+LOSSES = {'H2O': oms.EmpiricalFormula('H2O').getMonoWeight(), 'NH3': oms.EmpiricalFormula('NH3').getMonoWeight(),
+          'H3PO4': oms.EmpiricalFormula('H3PO4').getMonoWeight()}
 
 PROTON = PROTON_MASS_U
 # steps are saved to 5 decimal places (each off up to 0.5e-5); a few combined, times the charge, stay under 3e-5
@@ -17,7 +18,8 @@ RESIDUES = oms.ResidueDB()
 
 # PTM names used in the corpus -> (Unimod name, residue, where); OpenMS looks up their exact masses in Unimod
 SITE = oms.ResidueModification.TermSpecificity
-UNIMOD_NAMES = {'oxidation': ('Oxidation', 'M', SITE.ANYWHERE), 'acetylation': ('Acetyl', '', SITE.N_TERM)}
+UNIMOD_NAMES = {'oxidation': ('Oxidation', 'M', SITE.ANYWHERE), 'acetylation': ('Acetyl', '', SITE.N_TERM),
+                'phosphorylation': ('Phospho', 'S', SITE.ANYWHERE)}
 UNIMOD_MASSES = {name: oms.ModificationsDB().getModification(*unimod).getDiffMonoMass()
                  for name, unimod in UNIMOD_NAMES.items()}
 
@@ -28,7 +30,7 @@ for option in ('add_b_ions', 'add_y_ions', 'add_first_prefix_ion', 'add_losses',
     params.setValue(option, 'true')
 GENERATOR.setParameters(params)
 # corpus loss -> OpenMS ion name part, e.g. y4 with H2O loss at 2+ is 'y4-H2O1++'
-OPENMS_LOSSES = {None: '', 'H2O': '-H2O1', 'NH3': '-H3N1'}
+OPENMS_LOSSES = {None: '', 'H2O': '-H2O1', 'NH3': '-H3N1', 'H3PO4': '-H3O4P1'}
 
 def precursor_error(neutral_mass, tolerance):
     # Largest error in the neutral mass: ppm scales with the mass, Da is fixed

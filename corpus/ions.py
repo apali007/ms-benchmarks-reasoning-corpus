@@ -31,7 +31,8 @@ def match_ions(peptide, mz_list, intensity_list, aa_masses, fragment_tolerance, 
             theoretical.append((0, name, charge, None, tmz))
             # b_i holds the first i residues, y_i the last i
             i = int(name[1:])
-            residues = {token[0] for token in (peptide[:i] if name[0] == 'b' else peptide[-i:])}
+            # whole tokens: a modified residue losses nothing unless its token is listed here.
+            residues = set(peptide[:i] if name[0] == 'b' else peptide[-i:])
             for loss, loss_mass in NEUTRAL_LOSS_MASSES.items():
                 # a fragment can only lose H2O/NH3 if it has a residue whose side chain can lose it
                 if residues & NEUTRAL_LOSS_RESIDUES[loss]:
