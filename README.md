@@ -18,7 +18,8 @@ corpus/                    the generator
 ├── constants.py           residue / PTM masses, data paths
 └── CORPUS.md              format reference: every field and formula
 verify/
-└── verify_corpus.py       independent check of a corpus against OpenMS
+├── verify_corpus.py       independent check of a corpus against OpenMS
+└── VERIFY.md              every check, its formula and allowed error, latest result
 model/                     fine-tuning: prompt, data split, train, inference, evaluate
 analysis/                  one-off looks at the input data (parquet schema, PTMs)
 jobs/                      Slurm jobs: generate_corpus, verify_corpus
@@ -56,6 +57,8 @@ Full corpus, then verify it:
 sbatch jobs/generate_corpus.sbatch
 sbatch jobs/verify_corpus.sbatch
 ```
+
+See `verify/VERIFY.md` for what the verifier checks and how to read its output.
 
 Re-print stats from an existing corpus:
 ```bash
