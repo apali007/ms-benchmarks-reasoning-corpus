@@ -64,7 +64,8 @@ sbatch jobs/generate_corpus.sbatch 1
 sbatch jobs/verify_corpus.sbatch 1
 ```
 
-Logs: `/disk/raptor-array/apali007/msbenchmarking/slurm_logs/<job>-<id>.out`.
+Logs: `/disk/raptor-array/apali007/msbenchmarking/slurm_logs/hardness_index_<N>/<job>-<id>.out`
+(through `generate_and_verify.sh`; a plain `sbatch` writes to `slurm_logs/`).
 
 See `verify/VERIFY.md` for what the verifier checks and how to read its output.
 
