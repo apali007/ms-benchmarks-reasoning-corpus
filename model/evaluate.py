@@ -140,11 +140,11 @@ def evaluate(results_path, save_output, mode):
 
     for item in results:
         if mode == "output":
-            ground_truth = item.get('ground_truth')
-            prediction = item.get('prediction')
+            ground_truth = item.get('modified_peptide')
+            prediction = item.get('predicted_trace')
         else:
-            ground_truth = item.get('peptide')
-            prediction = item.get('output')
+            ground_truth = item.get('modified_peptide')
+            prediction = item.get('reasoning_trace')
 
         case_label = item.get('case_label', 'UNKNOWN')
         case_totals[case_label] += 1
@@ -162,7 +162,7 @@ def evaluate(results_path, save_output, mode):
         resolvable_total +=1
 
         pep_len = len(ground_truth)
-        charge = extract_charge(item.get('input', ''))
+        charge = extract_charge(item.get('spectrum', ''))
         mass_analyzer = extract_mass_analyzer(item.get('input', ''))
         
         pep_len_totals[pep_len] += 1

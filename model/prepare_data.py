@@ -1,49 +1,72 @@
-# # Build train/val/test from the reasoning corpus, in the format train.py and inference.py read.
-# # Split by peptide (no peptide in two splits), then pick spectra so that as many peptides as possible are seen.
-# import argsparse
-# import hashlib
-# import json
-# import os
-# import random
-# from collections import Counter, defaultdict
+# Build the train/val/test files that model/train.py and model/inference.py read,
+# from one hardness level of the reasoning corpus.
+#
+# - The split (train/val/test) of every PSM comes from the upstream split parquets,
+#   which already keep each peptide in only one split, so the test set has no peptide
+#   the model was trained on.
+# - The corpus has many spectra of the same peptide (about 26 per peptide in h0 train).
+#   Training on all of them would take weeks, so we keep at most N spectra per peptide
+#   for train (--per_peptide), and one per peptide for val and test.
+#
+# Usage: python model/prepare_data.py --hardness 0 --per_peptide 1
+import argparse
+import json
+import os
+import random
 
-# SPLITS = ('train', 'val', 'test')
+import pyarrow.parquet as pq
+
+# Input and output paths; {h} is the hardness level, {split} is train/val/test
+PARQUET = "/disk/raptor-array/mshab008/msbenchmarking/hardness_index_{h}/filtered_spectra/hardness_index_{h}_{split}.parquet"
+CORPUS = "/disk/raptor-array/apali007/msbenchmarking/hardness_index_{h}/reasoning_corpus/hardness_index_{h}.jsonl"
+OUTPUT = "/disk/raptor-array/apali007/msbenchmarking/hardness_index_{h}/model_data"
+SPLITS = ('train', 'val', 'test')
+
+parser = argparse.ArgumentParser(description="Train/val/test files for the model")
+parser.add_argument("--hardness", type=int, default=0)
+parser.add_argument("--per_peptide", type=int, default=1,
+                    help="Max spectra per peptide in train (val and test always keep 1)")
+parser.add_argument("--n_val", type=int, default=1000,
+                    help="Validation only monitors training, so a small random sample is enough")
+args = parser.parse_args()
+h = args.hardness
+
+# 1. Look up which split each PSM is in.
+#   A PSM is identified by (dataset, PSMId); the corpus stores PSMId as 'id'.
+split_of = {} # (dataset, PSMId) -> 'train' / 'val' / 'test'
+for split in SPLITS:
+    table = pq.read_table(PARQUET.format(h=h, split=split), columns=['dataset', 'PSMId'])
+    for dataset, psm_id in zip(table['dataset'].to_pylist(), table['PSMId'].to_pylist()):
+        split_of[(dataset, psm_id)] = split
+
+# 2. Read the corpus once and keep the first spectra of each peptide, per split.
+#    records[split][peptide] is the list of kept records for that peptide.
+records = {split: {} for split in SPLITS}
+with open(CORPUS.format(h=h)) as f:
+    for line in f:
+        r = json.loads(line)
+        split = split_of[(r['dataset'], r['id'])]
+        limit = args.per_peptide if split == 'train' else 1 # val/test: one spectrum per peptide
+        kept =  records[split].setdefault(r['modified_peptide'], [])
+        if len(kept) < limit:
+            # The fields train.py and inference.py use
+            kept.append({
+                "spectrum": r['spectrum'],
+                "reasoning_trace": r['reasoning_trace'],
+                "modified_peptide": r['modified_peptide'],
+                "dataset": r['dataset'],
+                "id": r['id'],
+            })
+
+# 3. write one JSON file per split (a JSON list, which both train.py and inference.py can load)
+os.makedirs(OUTPUT.format(h=h), exist_ok=True)
+for split in SPLITS:
+    rows = [record for kept in records[split].values() for record in kept] # flatten all peptides' records
+    if split == 'val':
+        rows = random.Random(42).sample(rows, min(args.n_val, len(rows))) # fixed seed: same sample every run
+    path = os.path.join(OUTPUT.format(h=h), f"{split}.json")
+    with open(path, 'w') as f:
+        json.dump(rows, f)
+    print(f"{split}: {len(rows)} spectra, {len(records[split])} peptides -> {path}")
 
 
-# def split_of(peptide):
-#     # md5 of the peptide decides its split: same peptide -> same split in every run and corpus (h0..h5)
-#     # same peptide -> same split, every run and every corpus (h0..h5). I and L have same mass, so they count as one.
-#     bucket = int(hashlib.md5(peptide.replace('I', 'L').encode()).hexdigest(), 16) % 10
-#     return 'train' if bucket < 8 else 'val' if bucket == 8 else 'test'
-
-# def main():
-#     parser = argsparse.ArgumentParser(description="Peptide-disjoint train/val/test from a reasoning corpus")
-#     parser.add_argument("--corpus", required=True)
-#     parser.add_argument("--output_dir", required=True)
-#     parser.add_argument("--n_train", type=int, default=50000)
-#     parser.add_argument("--n_val", type=int, default=1000)
-#     parser.add_argument("--seed", type=int, default=42)
-#     args = parser.parse_args()
-#     rng = random.Random(args.seed)
-
-#     # 1. Line numbers if each peptide's spectra, per split
-#     groups = {'train': defaultdict(list), 'val': defaultdict(list), 'test': defaultdict(list)}
-#     with open(args.corpus) as f:
-#         for line_no, line in enumerate(f):
-#             peptide = json.loads(line)['peptide']
-#             groups[split_of(peptide)][peptide].append(line_no)
-
-
-# TO DO LATER
-
-# TODO (training setup, paused until the corpus is verified)
-# 1. prepare_data.py: split h0 by peptide (md5, I=L), no peptide in two splits.
-#    Keep it simple: one spectrum per peptide (~32k train / 1k val / ~4k test).
-#    Output: /disk/raptor-array/apali007/msbenchmarking/hardness_index_0/model_data
-# 2. config.py + jobs/*.sbatch: point at the h0 data, and checkpoints/logs on raptor-array.
-#    max_seq_length 12288 is enough (longest record 11,761 tokens).
-# 3. evaluate.py: read "...gives the final sequence X." (not "Final predicted sequence:"),
-#    "Precursor charge:" (lowercase c), no mass analyzer field.
-# 4. Smoke test: short training run, then inference on ~10 test spectra.
-# 5. Full run: 2 epochs on 2 GPUs, then inference on test, merge_results.py, evaluate.py.
-# 6. Later: compare with Casanovo on the same test set; try verify-then-choose sampling.

@@ -26,8 +26,8 @@ def load_and_format(cfg: Config, tokenizer):
     def _format(example):
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": example["input"]},
-            {"role": "assistant", "content": example["output"]},
+            {"role": "user", "content": example["spectrum"]},
+            {"role": "assistant", "content": example["reasoning_trace"]},
         ]
         return {
             "text": tokenizer.apply_chat_template(
@@ -238,7 +238,7 @@ def main():
 
         # Inference sanity check: one validation spectrum (same input format as training)
         FastLanguageModel.for_inference(model)
-        sample_input = load_dataset("json", data_files=cfg.val_set_dir, split="train")[0]["input"]
+        sample_input = load_dataset("json", data_files=cfg.val_set_dir, split="train")[0]["spectrum"]
 
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},

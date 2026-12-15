@@ -180,10 +180,10 @@ def predict_from_spectrum_batch(model, tokenizer, cfg: Config, spectrum_inputs):
     return predictions
 
 def spectra_key(item):
-    raw_file = item.get('raw_file')
-    scan_number = item.get('scan_number')
-    peptide = item.get('peptide') or item.get('ground_truth')
-    return f"{raw_file}::{scan_number}::{peptide}"
+    dataset = item.get('dataset')
+    id = item.get('id')
+    modified_peptide = item.get('modified_peptide')
+    return f"{dataset}::{id}::{modified_peptide}"
 
 def shard_of(key: str, num_shards: int) -> int:
     """
@@ -222,7 +222,7 @@ def predict_from_batch(model, tokenizer, cfg: Config, input_batch_path, output_p
 
         results = [item for item in loaded_results if spectra_key(item) in ids_in_scope]
 
-        processed_ids = {spectra_key(item) for item in results if item.get("prediction") not in (None,"")}
+        processed_ids = {spectra_key(item) for item in results if item.get("predicted_trace") not in (None,"")}
         failed_count = len(results) - len(processed_ids)
         results = [item for item in results if spectra_key(item) in processed_ids]
         if failed_count:
@@ -242,7 +242,7 @@ def predict_from_batch(model, tokenizer, cfg: Config, input_batch_path, output_p
             batch_keys = [key for key, _ in batch]
             logger.info(f"Processing spectra {batch_keys} (batch of {len(batch)}) ...")
 
-            input_texts = [inst.get('input', None) for _, inst in batch]
+            input_texts = [inst.get('spectrum', None) for _, inst in batch]
 
             try:
                 predictions = predict_from_spectrum_batch(model, tokenizer, cfg, input_texts)
@@ -252,12 +252,11 @@ def predict_from_batch(model, tokenizer, cfg: Config, input_batch_path, output_p
 
             for (key, spectra_instance), prediction in zip(batch, predictions):
                 results.append({
-                    "input": spectra_instance.get('input', None),
-                    "prediction": prediction,
-                    "ground_truth": spectra_instance.get('peptide', None),
-                    "case_label": spectra_instance.get('case_label', None),
-                    "scan_number": spectra_instance.get('scan_number', None),
-                    "raw_file": spectra_instance.get('raw_file', None),
+                    "spectrum": spectra_instance.get('spectrum', None),
+                    "predicted_trace": prediction,
+                    "modified_peptide": spectra_instance.get('modified_peptide', None),
+                    "dataset": spectra_instance.get('dataset', None),
+                    "id": spectra_instance.get('id', None),
                 })
 
             if output_path:

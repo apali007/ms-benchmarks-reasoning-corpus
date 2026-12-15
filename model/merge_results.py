@@ -19,10 +19,10 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 def spectra_key(item):
-    raw_file = item.get('raw_file')
-    scan_number = item.get('scan_number')
-    peptide = item.get('peptide') or item.get('ground_truth')
-    return f"{raw_file}::{scan_number}::{peptide}"
+    dataset = item.get('dataset')
+    id = item.get('id')
+    modified_peptide = item.get('modified_peptide')
+    return f"{dataset}::{id}::{modified_peptide}"
 
 def build_argsparser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Merge sharded inference results into one file")
