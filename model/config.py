@@ -18,7 +18,7 @@ from typing import Optional
 class Config:
     # --- Model ---
     model_id: str = "unsloth/qwen2.5-14b-instruct-unsloth-bnb-4bit"
-    max_seq_length: int = 31210
+    max_seq_length: int = 12288 
     max_new_tokens: int = 6144
     temperature: float = 0.1
     inference_batch_size: int = 4
@@ -34,7 +34,7 @@ class Config:
     use_rslora: bool = True
 
     # --- Training ---
-    epochs: int = 3
+    epochs: int = 2
     per_device_batch_size: int = 1
     grad_accum_steps: int = 4
     learning_rate: float = 2e-4
@@ -71,13 +71,13 @@ class Config:
     # No field needed here yet — num_gpus is determined by the launcher (torchrun),
     # not something we set in config. Left as a comment marker for now.
 
-    # --- Data paths ---
-    train_set_dir: str = "/lclhome/apali007/projects/spectra_algorithm/languagemodel/v4/data/processed/40k_mass_analyzer_aware_train.json"
-    val_set_dir: str = "/lclhome/apali007/projects/spectra_algorithm/languagemodel/v4/data/processed/40k_mass_analyzer_aware_val.json"
-    test_set_dir: str = "/lclhome/apali007/projects/spectra_algorithm/languagemodel/v4/data/processed/40k_mass_analyzer_aware_test.json"
+    #    # --- Data paths (written by model/prepare_data.py) ---
+    train_set_dir: str = "/disk/raptor-array/apali007/msbenchmarking/hardness_index_0/model_data/train.json"
+    val_set_dir: str = "/disk/raptor-array/apali007/msbenchmarking/hardness_index_0/model_data/val.json"
+    test_set_dir: str = "/disk/raptor-array/apali007/msbenchmarking/hardness_index_0/model_data/test.json"
 
     # --- Output ---
-    output_dir: str = "/lclhome/apali007/projects/spectra_algorithm/languagemodel/v4/checkpoints/default_run"
+    output_dir: str = "/disk/raptor-array/apali007/msbenchmarking/hardness_index_0/model_runs/default"
 
     # --- Misc / flags ---
     full_finetune: bool = False

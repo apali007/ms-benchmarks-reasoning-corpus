@@ -67,6 +67,8 @@ for split in SPLITS:
     path = os.path.join(OUTPUT.format(h=h), f"{split}.json")
     with open(path, 'w') as f:
         json.dump(rows, f)
-    print(f"{split}: {len(rows)} spectra, {len(records[split])} peptides -> {path}")
+
+    n_peptides = len({record['modified_peptide'] for record in rows})
+    print(f"{split}: {len(rows)} spectra, {n_peptides} peptides -> {path}")
 
 
