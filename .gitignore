@@ -7,5 +7,9 @@ __pycache__/
 .venv/
 .ruff_cache/
 
+# Model
+unsloth_compiled_cache/
+wandb/
+
 # Practice scripts
 practice/
