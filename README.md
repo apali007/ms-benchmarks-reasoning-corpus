@@ -20,7 +20,16 @@ corpus/                    the generator
 verify/
 ├── verify_corpus.py       independent check of a corpus against OpenMS
 └── VERIFY.md              every check, its formula and allowed error, latest result
-model/                     fine-tuning: prompt, data split, train, inference, evaluate
+model/                     baseline fine-tuning on the corpus
+├── prepare_data.py        corpus + upstream splits → train/val/test.json
+├── prompt.py              system prompt (masses come from corpus/constants.py)
+├── config.py              hyperparameters and paths
+├── train.py               Qwen2.5-14B QLoRA (unsloth), loss on the trace only
+├── inference.py           generate traces for the test set, resumable shards
+├── merge_results.py       merge the shards into merged_results.json
+├── evaluate.py            peptide and residue accuracy of the predicted traces
+├── casanovo_eval.py       Casanovo's residue matching, copied unchanged
+└── jobs/                  Slurm jobs: train, inference, and smoke versions of both
 analysis/                  one-off looks at the input data (parquet schema, PTMs)
 jobs/                      Slurm jobs: generate_corpus, verify_corpus, and generate_and_verify.sh (both, chained)
 output/                    local test runs (git-ignored)
@@ -73,6 +82,32 @@ Re-print stats from an existing corpus:
 ```bash
 python corpus/corpus_stats.py <corpus.jsonl>
 ```
+
+## Baseline model
+
+One spectrum per peptide, so the run is affordable: h0 train has 850k spectra but only
+32k peptides. Val and test always keep one spectrum per peptide, so the test score is
+comparable across runs.
+
+```bash
+python model/prepare_data.py --hardness 0 --per_peptide 1   # train 32,060 / val 1,000 / test 4,009
+
+sbatch model/jobs/train_smoke.sbatch 0                      # 20 examples, checks the pipeline
+sbatch model/jobs/train.sbatch 0                            # full run, 2 epochs
+
+sbatch model/jobs/inference_smoke.sbatch <checkpoint> 0     # 10 spectra, then merge + evaluate
+sbatch model/jobs/inference.sbatch <checkpoint> 0 <shard> <n_shards>
+python model/merge_results.py --run_dir <run_dir>
+python model/evaluate.py --input <run_dir>/merged_results.json --mode output
+```
+
+Logs: `slurm_logs/model/<job>-<id>.out`. Sanity check of the scoring itself (must be 100%):
+```bash
+python model/evaluate.py --input .../hardness_index_0/model_data/test.json --mode corpus
+```
+
+`evaluate.py` reports, per dataset and per charge: `parsed` (final sentence readable),
+`peptide` (whole sequence right, I and L equal), and residue recall / precision.
 
 ## Output record (one JSON object per line)
 

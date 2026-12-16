@@ -74,6 +74,7 @@ def main():
     torch.cuda.set_device(local_rank)
 
     cfg = Config()
+    os.environ["WANDB_PROJECT"] = cfg.wandb_project # wandb reads the project from the environment
 
     parser = build_argparser(cfg)
     args = parser.parse_args()
