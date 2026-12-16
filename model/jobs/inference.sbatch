@@ -39,6 +39,15 @@ for SHARD in 0 1; do
         --output $OUT/shard${SHARD}_results.json \
         --shard_index $SHARD --num_shards 2 \
         ${NUM:+--num_examples $NUM} &
+    PIDS="$PIDS $!"
 done
-wait
+
+# Only merge and score if both shards finished; a partial merge would give
+# metrics on half the test set and look like a real result
+for PID in $PIDS; do
+    wait $PID || { echo "A shard failed; not merging. Rerun to resume."; date; exit 1; }
+done
+
+python merge_results.py --run_dir $OUT
+python evaluate.py --input $OUT/merged_results.json --mode output
 date

@@ -18,8 +18,8 @@ from typing import Optional
 class Config:
     # --- Model ---
     model_id: str = "unsloth/qwen2.5-14b-instruct-unsloth-bnb-4bit"
-    max_seq_length = 14336   # longest train example is 13,795
-    max_new_tokens = 8192    # longest trace is 7,114
+    max_seq_length: int = 14336   # longest train example is 13,795
+    max_new_tokens: int = 8192    # longest trace is 7,114
     temperature: float = 0.1
     inference_batch_size: int = 4
 
