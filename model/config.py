@@ -35,8 +35,8 @@ class Config:
 
     # --- Training ---
     epochs: int = 2
-    per_device_batch_size: int = 1
-    grad_accum_steps: int = 4
+    per_device_batch_size: int = 2
+    grad_accum_steps: int = 2
     learning_rate: float = 2e-4
     lr_scheduler_type: str = "cosine"
     warmup_ratio: float = 0.05
