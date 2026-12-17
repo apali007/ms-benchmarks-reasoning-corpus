@@ -20,6 +20,13 @@ export LD_LIBRARY_PATH=/lclhome/apali007/miniconda3/envs/spectra/lib:$LD_LIBRARY
 export HF_HOME=/disk/dragon-storage/homes/apali007/.cache/huggingface
 export PYTHONUNBUFFERED=1
 
+mkdir -p $OUT
+
+# Compute nodes have no outbound internet; wandb hangs trying to reach
+# api.wandb.ai and kills the job. Log locally, sync from the login node after.
+export WANDB_MODE=offline
+export WANDB_DIR=$OUT
+
 cd $PROJECT/model
 nvidia-smi
 date
