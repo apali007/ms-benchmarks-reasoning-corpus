@@ -1,7 +1,7 @@
 # Save one random record of a given kind to output/review/, for manual review.
-# Usage: python analysis/show_record.py <kind> [dataset]
+# Usage: python analysis/show_record.py <kind> [dataset] [--hardness N]
 #   e.g. python analysis/show_record.py gap
-#        python analysis/show_record.py combine_1 PXD053477
+#        python analysis/show_record.py combine_1 PXD053477 --hardness 2
 #        python analysis/show_record.py target_14_62525_3_1
 #
 # Kinds:
@@ -9,19 +9,25 @@
 #   specific: h2o, nh3, charge2, charge3, charge_loss,
 #             b_first_1, b_first_gap, b_diff_1, b_diff_gap, b_precursor (same for y_),
 #             combine_1, combine_gap, combine_only_y, combine_only_b,
-#             fixed_c_1, fixed_c_gap
+#             fixed_c_1, fixed_c_gap, var_1, var_gap, var_combine
 #   or a record ID (target_... / decoy_...)
 import json
 import os
+import argparse
 import random
 import sys
 
-CORPUS = "/disk/raptor-array/apali007/msbenchmarking/hardness_index_0/reasoning_corpus/hardness_index_0.jsonl"
+CORPUS = "/disk/raptor-array/apali007/msbenchmarking/hardness_index_{h}/reasoning_corpus/hardness_index_{h}.jsonl"
 
-kind = sys.argv[1]
-dataset = sys.argv[2] if len(sys.argv) > 2 else None
+parser = argparse.ArgumentParser(description="Save one random record of a given kind, for manual review")
+parser.add_argument("kind")
+parser.add_argument("dataset", nargs="?", default=None)
+parser.add_argument("--hardness", type=int, default=0)
+args = parser.parse_args()
+
+kind = args.kind
+dataset = args.dataset
 seed = 42
-
 
 def is_kind(r):
     if dataset and r['dataset'] != dataset:
@@ -88,12 +94,20 @@ def is_kind(r):
     if kind == 'fixed_c_gap':
         return any(len(s['residues']) > 1 and any(t.startswith('C') for t in s['residues']) for s in steps)
 
+    # variable mod (phosphorylation in h1+), alone or inside a gap
+    if kind == 'var_1':
+        return any(len(s['residues']) == 1 and '[' in s['residues'][0] for s in steps)
+    if kind == 'var_gap':
+        return any(len(s['residues']) > 1 and any('[' in t for t in s['residues']) for s in steps)
+    if kind == 'var_combine':
+        return c is not None and any('[' in t for t in c['residues'])
+
     raise ValueError(f"unknown kind: {kind}")
 
 
 # Collect up to 100 matching records (enough to choose from)
 matches = []
-with open(CORPUS) as f:
+with open(CORPUS.format(h=args.hardness)) as f:
     for line in f:
         r = json.loads(line)
         if is_kind(r):
@@ -108,7 +122,7 @@ r = random.Random(seed).choice(matches)
 
 # Save to output/review/<kind>_<dataset>.txt, to read in VS Code
 os.makedirs('output/review', exist_ok=True)
-path = f"output/review/{kind}_{dataset or 'any'}.txt"
+path = f"output/review/h{args.hardness}_{kind}_{dataset or 'any'}.txt"
 with open(path, 'w') as f:
     f.write(f"ID: {r['id']} | dataset: {r['dataset']} | peptide: {r['modified_peptide']}\n")
     f.write('\n--- SPECTRUM ---\n' + r['spectrum'] + '\n')
