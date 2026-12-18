@@ -22,8 +22,8 @@ sbatch jobs/verify_corpus.sbatch 1                # full corpus of hardness 1 on
 ## Output
 
 The first 5 failures per dataset are printed as
-`FAIL <check> <record id> <modified peptide> <step>`, then one table per
-dataset:
+`FAIL <check> <dataset> <record id> <modified peptide> <step>`, then one table
+per dataset:
 
 ```
 PXD062610
@@ -32,6 +32,21 @@ PXD062610
 ```
 
 Each line is: how many times the check ran, and how many passed.
+
+A record id is only unique within its dataset, so the FAIL line names both.
+That makes it directly usable with the review script:
+
+```
+python analysis/show_record.py target_51_3546_2_1 PXD038241 --hardness 2
+```
+
+The run ends with every failure in one place, so the tables above don't have to
+be read line by line — or `All checks passed.` when there are none:
+
+```
+FAILED PXD038241 residue_vs_openms            531 of 9438      (5.63%)
+FAILED PXD038241 precursor_vs_openms          683 of 1057      (64.62%)
+```
 
 ## The checks
 

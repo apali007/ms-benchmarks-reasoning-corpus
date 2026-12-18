@@ -254,7 +254,7 @@ if __name__ == "__main__":
                 if is_failure:
                     failed[dataset][check] += 1
                     if sum(failed[dataset].values()) <= 5:
-                        print(f"FAIL {check} {record['id']} {record['modified_peptide']} {step}")
+                        print(f"FAIL {check} {dataset} {record['id']} {record['modified_peptide']} {step}")
 
             # tokens are split into residues, keeping each mod with its residue
             tokens = re.findall(r'[A-Z](?:\[[^\]]+\])*', record['modified_peptide'])
