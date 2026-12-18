@@ -37,7 +37,7 @@ def n_tokens(text):
 # The system prompt is the same for every example, so count it once
 system = n_tokens(SYSTEM_PROMPT)
 
-spectrum, trace, total = [], [], []
+spectrum, trace, peptide, total = [], [], [], []
 for item in items:
     # The same three messages train.py builds, so the total includes the chat template's own tokens
     messages = [
@@ -48,6 +48,7 @@ for item in items:
     text = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=False)
     spectrum.append(n_tokens(item["spectrum"]))
     trace.append(n_tokens(item["reasoning_trace"]))
+    peptide.append(n_tokens(item["modified_peptide"]))
     total.append(n_tokens(text))
 
 
@@ -59,6 +60,7 @@ def summary(name, values):
 
 print(f"{args.split}: {len(items)} examples, system prompt {system} tokens\n")
 summary('spectrum', spectrum)
+summary('peptide', peptide)
 summary('trace', trace)
 summary('total', total)
 
@@ -68,3 +70,5 @@ print(f"\nmax_seq_length {cfg.max_seq_length}: {over} of {len(total)} over it "
 print(f"max_new_tokens {cfg.max_new_tokens}: "
       f"{sum(1 for t in trace if t > cfg.max_new_tokens)} traces longer than that "
       f"-> inference would stop before finishing")
+print(f"the direct baseline answers with the peptide alone: longest is {max(peptide)} tokens, "
+      f"so --max_new_tokens needs only to cover that")
