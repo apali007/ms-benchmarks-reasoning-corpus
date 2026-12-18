@@ -261,7 +261,9 @@ def main():
     parser = build_argparser()
     args = parser.parse_args()
 
-    if not os.path.exists(args.checkpoint):
+    # a local checkpoint must exist on disk; a Huggingface id like Qwen/Qwen2.5-14B-Instruct
+    # is resolved from HF_HOME instead
+    if args.checkpoint.startswith(("/", ".", "~")) and not os.path.exists(args.checkpoint):
         raise FileNotFoundError(
         f"Checkpoint path does not exist: {args.checkpoint}\n"
         "Double-check the path - no fallback is used, to avoid silently "

@@ -26,6 +26,7 @@ conda activate spectra
 export LD_LIBRARY_PATH=/lclhome/apali007/miniconda3/envs/spectra/lib:$LD_LIBRARY_PATH
 export HF_HOME=/disk/dragon-storage/homes/apali007/.cache/huggingface
 export PYTHONUNBUFFERED=1
+export HF_HUB_OFFLINE=1 # compute nodes have no internet; use the cached snapshot
 
 mkdir -p $OUT
 cd $PROJECT/model
