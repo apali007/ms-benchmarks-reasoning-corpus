@@ -9,6 +9,7 @@
 #SBATCH --error=/disk/raptor-array/apali007/msbenchmarking/slurm_logs/model/%x-%j.err
 
 # Usage: sbatch model/jobs/train.sbatch <hardness>   (default 0)
+EXTRA=${2:-}
 HARDNESS=${1:-0}
 PROJECT=/disk/dragon-storage/homes/apali007/projects/ms-benchmarks
 DATA=/disk/raptor-array/apali007/msbenchmarking/hardness_index_$HARDNESS/model_data
@@ -33,5 +34,5 @@ date
 torchrun --nproc_per_node 2 train.py \
     --train_set_dir $DATA/train.json \
     --val_set_dir $DATA/val.json \
-    --output_dir $OUT
+    --output_dir $OUT $EXTRA
 date

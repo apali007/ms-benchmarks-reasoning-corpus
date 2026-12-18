@@ -9,7 +9,7 @@ import logging
 from transformers import EarlyStoppingCallback
 
 from config import Config
-from prompt import SYSTEM_PROMPT
+from prompt import SYSTEM_PROMPT, DIRECT_PROMPT
 
 logging.basicConfig(
     level=logging.INFO,
@@ -23,11 +23,15 @@ logger = logging.getLogger(__name__)
 def load_and_format(cfg: Config, tokenizer):
     """Loads train/val/test JSON into chat-formatted text the model expects."""
 
+    # the direct baseline answers with the peptide alone, to show what the traces are worth
+    system = DIRECT_PROMPT if cfg.direct else SYSTEM_PROMPT
+    target = "modified_peptide" if cfg.direct else "reasoning_trace"
+
     def _format(example):
         messages = [
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": system},
             {"role": "user", "content": example["spectrum"]},
-            {"role": "assistant", "content": example["reasoning_trace"]},
+            {"role": "assistant", "content": example[target]},
         ]
         return {
             "text": tokenizer.apply_chat_template(
@@ -53,6 +57,7 @@ def build_argparser(cfg: Config) -> argparse.ArgumentParser:
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--full", action="store_true", default=cfg.full_finetune)
+    parser.add_argument("--direct", action="store_true", default=cfg.direct)
     parser.add_argument("--epochs", type=int, default=cfg.epochs)
     parser.add_argument("--lr", type=float, default=cfg.learning_rate)
     parser.add_argument("--output_dir", default=cfg.output_dir)
@@ -80,6 +85,7 @@ def main():
     args = parser.parse_args()
 
     cfg.full_finetune = args.full
+    cfg.direct = args.direct
     cfg.epochs = args.epochs
     cfg.learning_rate = args.lr
     cfg.output_dir = args.output_dir
@@ -242,7 +248,7 @@ def main():
         sample_input = load_dataset("json", data_files=cfg.val_set_dir, split="train")[0]["spectrum"]
 
         messages = [
-            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "system", "content": DIRECT_PROMPT if cfg.direct else SYSTEM_PROMPT},
             {"role": "user", "content": sample_input},
         ]
 

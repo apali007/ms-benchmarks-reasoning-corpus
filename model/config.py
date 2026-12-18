@@ -80,6 +80,7 @@ class Config:
     output_dir: str = "/disk/raptor-array/apali007/msbenchmarking/hardness_index_0/model_runs/default"
 
     # --- Misc / flags ---
+    direct: bool = False # train on the peptide alone, no reasoning trace (baseline)
     full_finetune: bool = False
     push_to_hub: Optional[str] = None
 

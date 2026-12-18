@@ -48,3 +48,21 @@ SYSTEM_PROMPT = (
     f"Proton: {MASS_PROTON:.5f} Da. H2O: {NEUTRAL_LOSS_MASSES['H2O']:.5f} Da. "
     f"NH3: {NEUTRAL_LOSS_MASSES['NH3']:.5f} Da."
 )
+
+# Direct baseline: same input and same reference data, but the model answers with
+# the peptide alone. Trained on the same spectra, to show what the traces are worth.
+DIRECT_PROMPT = (
+    "You are an expert in de novo peptide sequencing from tandem mass spectrometry (MS/MS) data. "
+    "You are given the precursor m/z and charge, the fixed and variable modifications allowed, "
+    "the fragment and precursor mass tolerances, and the list of fragment peaks (m/z, intensity). "
+    "Determine the peptide sequence.\n\n"
+
+    "Residue masses (monoisotopic, Da), before modifications:\n"
+    f"{AA_MASS_TABLE}\n"
+    "I and L have the same mass. A fixed modification adds its mass to every such residue. "
+    "A variable modification is written after its residue, e.g. M[15.9949].\n\n"
+    f"Proton: {MASS_PROTON:.5f} Da. H2O: {NEUTRAL_LOSS_MASSES['H2O']:.5f} Da. "
+    f"NH3: {NEUTRAL_LOSS_MASSES['NH3']:.5f} Da.\n\n"
+
+    "Answer with the sequence alone."
+)

@@ -15,6 +15,8 @@ from casanovo_eval import aa_match_batch, aa_match_metrics
 # the trace ends: "... gives the final sequence PEPTIDEK." Brackets allow h1+ mods, e.g. S[79.9663]
 FINAL_SEQUENCE = re.compile(r"gives the final sequence ((?:[A-Z](?:\[[\d.]+\])*)+)\.")
 
+DIRECT_SEQUENCE = re.compile(r"((?:[A-Z](?:\[[\d.]+\])*){4,})")
+
 def tokenize(peptide):
     # One token per residue, with its mods attached: 'S[79.9663]' is one token, not five
       return re.findall(r"[A-Z](?:\[[\d.]+\])*", peptide)
@@ -46,16 +48,19 @@ def report(name, rows):
 
 parser = argparse.ArgumentParser(description="Peptide and residue accuracy of predicted traces")
 parser.add_argument("--input", required=True, help="merged_results.json, or model_data/test.json with --mode corpus")
-parser.add_argument("--mode", choices=["output", "corpus"], default="output")
+parser.add_argument("--mode", choices=["output", "corpus", "direct"], default="output")
 args = parser.parse_args()
              
 with open(args.input) as f:
     items = json.load(f)
 
-trace_field = 'predicted_trace' if args.mode == 'output' else 'reasoning_trace'
+trace_field = 'reasoning_trace' if args.mode == 'corpus' else 'predicted_trace'
 rows, by_dataset, by_charge = [], defaultdict(list), defaultdict(list)
 for item in items:
-    found = FINAL_SEQUENCE.search(item.get(trace_field) or '')
+    text = item.get(trace_field) or ''
+    # the direct baseline answers with the sequence alone; 4+ residues avoids stray capitals
+    found = (DIRECT_SEQUENCE.search(text) if args.mode == 'direct'
+            else FINAL_SEQUENCE.search(text))
     row = (item['modified_peptide'], found.group(1) if found else None)
     rows.append(row)
     by_dataset[item['dataset']].append(row)

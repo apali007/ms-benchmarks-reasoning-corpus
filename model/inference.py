@@ -12,7 +12,7 @@ from unsloth import FastLanguageModel
 from unsloth.chat_templates import get_chat_template
 
 from config import Config
-from prompt import SYSTEM_PROMPT
+from prompt import SYSTEM_PROMPT, DIRECT_PROMPT
 
 logging.basicConfig(
     level=logging.INFO,
@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 def predict_from_single_spectrum(model, tokenizer, cfg: Config, spectrum_input):
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": DIRECT_PROMPT if cfg.direct else SYSTEM_PROMPT},
         {"role": "user", "content": spectrum_input},
     ]
 
@@ -66,7 +66,7 @@ def predict_from_spectrum_batch(model, tokenizer, cfg: Config, spectrum_inputs):
     texts = [
         tokenizer.apply_chat_template(
             [
-                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "system", "content": DIRECT_PROMPT if cfg.direct else SYSTEM_PROMPT},
                 {"role": "user", "content": spectrum_input},
             ],
             tokenize=False,
@@ -228,6 +228,8 @@ def build_argparser() -> argparse.ArgumentParser:
                               "against a stale model.")
     parser.add_argument("--output", type=str, default=None)
     parser.add_argument("--batch", type=str, default=None)
+    parser.add_argument("--direct", action="store_true",
+                        help="checkpoint was trained to answer with the peptide alone")
 
     # below arguments are not defined in jobs/run_inference.sh
     parser.add_argument("--text", type=str, default=None)
@@ -270,6 +272,7 @@ def main():
         raise FileNotFoundError(f"--batch file does not exist: {args.batch}")
 
     cfg.output_dir = args.checkpoint  # repurposed here as "which checkpoint we're evaluating"
+    cfg.direct = args.direct
     if args.batch_size is not None:
         cfg.inference_batch_size = args.batch_size
 
