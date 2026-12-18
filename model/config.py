@@ -20,6 +20,7 @@ class Config:
     model_id: str = "unsloth/qwen2.5-14b-instruct-unsloth-bnb-4bit"
     max_seq_length: int = 14336   # longest train example is 13,795
     max_new_tokens: int = 8192    # longest trace is 7,114
+    direct_max_new_tokens: int = 64   # the peptide alone is at most ~32 tokens (model/token_lengths.py)
     temperature: float = 0.1
     inference_batch_size: int = 4
 

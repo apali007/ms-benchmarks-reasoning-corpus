@@ -275,6 +275,8 @@ def main():
 
     cfg.output_dir = args.checkpoint  # repurposed here as "which checkpoint we're evaluating"
     cfg.direct = args.direct
+    if cfg.direct:
+        cfg.max_new_tokens = cfg.direct_max_new_tokens
     if args.batch_size is not None:
         cfg.inference_batch_size = args.batch_size
 
