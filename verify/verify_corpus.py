@@ -271,3 +271,12 @@ if __name__ == "__main__":
         print(dataset)
         for check, total in checked[dataset].items():
             print(f" {check:24s} {total - failed[dataset][check]:>8} / {total:<8} passed")
+
+    # Every failure in one place
+    print()
+    if not failed:
+        print("All checks passed.")
+    for dataset in sorted(failed):
+        for check, count in failed[dataset].items():
+            total = checked[dataset][check]
+            print(f"FAILED {dataset} {check:24s} {count:>7} of {total:<9} ({100 * count / total:.2f}%)")

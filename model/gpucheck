@@ -1,0 +1,12 @@
+#!/bin/bash
+# GPU state of a running training job, with memory as a percentage.
+# Usage: ./model/gpucheck.sh <jobid>
+if [ -z "$1" ]; then
+    echo "Usage: ./model/gpucheck.sh <jobid>"
+    exit 1
+fi
+
+srun --jobid=$1 nvidia-smi \
+    --query-gpu=index,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw \
+    --format=csv,noheader,nounits | \
+    awk -F', ' '{printf "GPU %s: util %s%%  mem %5d/%d MiB (%4.1f%%)  %s C  %s W\n", $1,$2,$3,$4,100*$3/$4,$5,$6}'
