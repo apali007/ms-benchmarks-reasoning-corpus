@@ -9,6 +9,7 @@
 #SBATCH --error=/disk/raptor-array/apali007/msbenchmarking/slurm_logs/model/%x-%j.err
 
 # Usage: sbatch model/jobs/train_smoke.sbatch <hardness>   (default 0)
+EXTRA=${2:-}
 HARDNESS=${1:-0}
 PROJECT=/disk/dragon-storage/homes/apali007/projects/ms-benchmarks
 DATA=/disk/raptor-array/apali007/msbenchmarking/hardness_index_$HARDNESS/model_data
@@ -34,5 +35,5 @@ torchrun --nproc_per_node 2 train.py \
     --epochs 1 \
     --train_set_dir $OUT/smoke_train.json \
     --val_set_dir $OUT/smoke_val.json \
-    --output_dir $OUT
+    --output_dir $OUT $EXTRA
 date
